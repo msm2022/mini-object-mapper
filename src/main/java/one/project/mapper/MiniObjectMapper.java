@@ -16,13 +16,13 @@ public final class MiniObjectMapper {
         return mappingConfig;
     }
 
-    public <T> Map<String, Object> toMap(T inputObject)
+    public <T> Map<Object, Object> toMap(T inputObject)
             throws MappingException {
         ValueSerializer serializer = new ValueSerializer(new ObjectInspector());
         return serializer.serialize(inputObject, mappingConfig);
     }
 
-    public <T> T toObject(Map<String, Object> inputMap, Class<T> targetType)
+    public <T> T toObject(Map<Object, Object> inputMap, Class<T> targetType)
             throws MappingException {
         ValueDeserializer deserializer = new ValueDeserializer();
         return deserializer.deserialize(inputMap, targetType, mappingConfig);

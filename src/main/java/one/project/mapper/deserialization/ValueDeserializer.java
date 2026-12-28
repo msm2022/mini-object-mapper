@@ -1,5 +1,6 @@
 package one.project.mapper.deserialization;
 
+import one.project.mapper.configuration.CustomConverter;
 import one.project.mapper.configuration.MappingConfig;
 import one.project.mapper.exception.CreationException;
 import one.project.mapper.exception.MappingException;
@@ -15,7 +16,7 @@ public class ValueDeserializer {
     private final ObjectInspector inspector = new ObjectInspector();
     private final CreationResolver resolver = new CreationResolver(new ObjectCreator());
 
-    public <T> T deserialize(Map<String, Object> inputMap,
+    public <T> T deserialize(Map<Object, Object> inputMap,
                              Class<T> targetType,
                              MappingConfig mappingConfig)
             throws MappingException {
@@ -32,7 +33,7 @@ public class ValueDeserializer {
         return convertComplexObject(inputMap, targetType, context);
     }
 
-    private <T> T convertComplexObject(Map<String, Object> inputMap,
+    private <T> T convertComplexObject(Map<Object, Object> inputMap,
                                        Class<T> targetType,
                                        DeserializationContext context)
             throws MappingException {
@@ -61,7 +62,7 @@ public class ValueDeserializer {
     }
 
     private List<Property> getMappableProperties(Class<?> clazz,
-                                                Map<String, Object> inputMap,
+                                                Map<Object, Object> inputMap,
                                                 DeserializationContext context)
             throws MappingException {
         Field[] visibleFields = inspector.getMappableFields(clazz, context.getConfig());
@@ -115,9 +116,15 @@ public class ValueDeserializer {
     ) throws MappingException {
         Class<?> rawType = typeDescriptor.rawType();
         Type[] typeArguments = typeDescriptor.typeArguments();
-        // 1. Null
+        // Null
         if (value == null) {
             return null;
+        }
+
+        //custom convertors
+        CustomConverter converter = context.getConfig().getCustomConverter(rawType);
+        if (converter != null) {
+            return callCustomConverter(value, converter);
         }
 
         //collection
@@ -152,7 +159,7 @@ public class ValueDeserializer {
             return convertObject(value, context);
 
         //Complex objects
-        return convertComplexObject((Map<String, Object>) value, rawType, context);
+        return convertComplexObject((Map<Object, Object>) value, rawType, context);
 
     }
 
@@ -341,9 +348,21 @@ public class ValueDeserializer {
             throw e;
     }
 
+    private Object callCustomConverter(Object value, CustomConverter converter)
+            throws MappingException {
+        try {
+            return converter.convert(value);
+        }catch (Exception e){
+            throw new MappingException(
+                    "Custom converter failed for type: "
+                            + (value == null ? "null" : value.getClass().getName()),
+                    e);
+        }
+    }
+
 
     <T> Object[] resolveConstructorArguments(Constructor<T> constructor,
-                                             Map<String, Object> inputMap,
+                                             Map<Object, Object> inputMap,
                                              DeserializationContext context)
             throws MappingException {
         Parameter[] parameters = constructor.getParameters();

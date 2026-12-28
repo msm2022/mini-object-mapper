@@ -1,7 +1,12 @@
 package one.project.mapper.configuration;
 
+import java.util.*;
+
 public class MappingConfig {
     private VisibilityLevel visibilityLevel =  VisibilityLevel.DEFAULT;
+    private final Map<Class<?>, CustomConverter> converters =
+            new LinkedHashMap<>();
+
     private boolean ignoreStaticFields = true;
     private boolean ignoreTransientFields = true;
     private boolean ignoreSyntheticFields = true;
@@ -14,6 +19,20 @@ public class MappingConfig {
 
     public VisibilityLevel getVisibilityLevel(){
         return visibilityLevel;
+    }
+
+    public CustomConverter getCustomConverter(Class<?> type) {
+        if(converters.containsKey(type)) {
+            return converters.get(type);
+        }
+
+        return null;
+    }
+
+    public <T> void registerConverter(
+            Class<T> type,
+            CustomConverter converter) {
+        converters.put(type, converter);
     }
 
     public boolean isIgnoreStaticFields() {
@@ -55,4 +74,5 @@ public class MappingConfig {
     public void setIgnoreFailedCreatingFields(boolean ignoreFailedCreatingFields) {
         this.ignoreFailedCreatingFields = ignoreFailedCreatingFields;
     }
+
 }

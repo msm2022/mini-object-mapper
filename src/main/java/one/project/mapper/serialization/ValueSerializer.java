@@ -1,5 +1,6 @@
 package one.project.mapper.serialization;
 
+import one.project.mapper.configuration.CustomConverter;
 import one.project.mapper.configuration.*;
 import one.project.mapper.exception.MappingException;
 import one.project.mapper.introspection.ObjectInspector;
@@ -17,7 +18,7 @@ public class ValueSerializer {
         this.inspector = Objects.requireNonNull(inspector);
     }
 
-    public Map<String, Object> serialize(Object inputObject,
+    public Map<Object, Object> serialize(Object inputObject,
                                              MappingConfig mappingConfig)
             throws MappingException {
         SerializationContext context = new SerializationContext(mappingConfig);
@@ -35,13 +36,13 @@ public class ValueSerializer {
         }
 
         @SuppressWarnings("unchecked")
-        Map<String, Object> mappedObject =
-                (Map<String, Object>) result;
+        Map<Object, Object> mappedObject =
+                (Map<Object, Object>) result;
 
         return mappedObject;
     }
 
-    private <T> void validateInputObject(Object inputObject)
+    private void validateInputObject(Object inputObject)
             throws MappingException {
         if (inputObject == null) {
             throw new MappingException(
@@ -66,18 +67,25 @@ public class ValueSerializer {
     private Object convertValue(Object value,
                                 SerializationContext context
                                     ) throws MappingException {
-        // 1. Null
+        // Null
         if (value == null) {
             return null;
         }
 
         Class<?> type = value.getClass();
-        // 2. Simple types
+
+        // Custom convertors
+        CustomConverter converter = context.getConfig().getCustomConverter(type);
+        if (converter != null) {
+            return callCustomConverter(value, converter);
+        }
+
+        // Simple types
         if (inspector.isSimpleType(type)) {
             return value;
         }
 
-        // 3. Circular reference detection
+        // Circular reference detection
         if (!context.enter(value)) {
             throw new MappingException(
                     "Circular reference detected: "
@@ -86,35 +94,33 @@ public class ValueSerializer {
         }
 
         try {
-            // 4. Arrays
+            // Arrays
             if (type.isArray()) {
                 return convertArray(value, context);
             }
 
-            // 5. Collections
+            // Collections
             if (value instanceof Collection<?> collection) {
                 return convertCollection(collection, context);
             }
 
-            // 6. Maps
+            // Maps
             if (value instanceof Map<?, ?> map) {
                 return convertMap(map, context);
             }
 
-            // 7. Optional
+            // Optional
             if (value instanceof Optional<?> optional) {
                 return convertOptional(optional, context);
             }
 
-            // 8. Complex objects
+            // Complex objects
             return convertObject(value, context);
 
         } finally {
             context.exit(value);
         }
     }
-
-
     private List<Object> convertArray(
             Object array,
             SerializationContext context) throws MappingException {
@@ -191,14 +197,17 @@ public class ValueSerializer {
             Field[] visibleFields = inspector.getMappableFields(currentClass, context.getConfig());
 
             for (Field field : visibleFields) {
-
-                String fieldName = inspector.getFieldName(field);
-                if (!result.containsKey(fieldName)) {
-                    Object fieldValue = inspector.getFieldValue(field, object);
-                    result.put(
-                            fieldName,
-                            convertValue(fieldValue, context)
-                    );
+                try {
+                    String fieldName = inspector.getFieldName(field);
+                    if (!result.containsKey(fieldName)) {
+                        Object fieldValue = inspector.getFieldValue(field, object);
+                        result.put(
+                                fieldName,
+                                convertValue(fieldValue, context)
+                        );
+                    }
+                }catch (MappingException e){
+                    handleMappingException(e, context);
                 }
             }
 
@@ -207,5 +216,26 @@ public class ValueSerializer {
 
         return result;
     }
+
+    private void handleMappingException(MappingException e, SerializationContext context)
+            throws MappingException{
+        if(context.getConfig().isIgnoreFailedMappingFields())
+            System.out.println(e.getMessage());
+        else
+            throw e;
+    }
+
+    private Object callCustomConverter(Object value, CustomConverter converter)
+            throws MappingException {
+        try {
+            return converter.convert(value);
+        }catch (Exception e){
+            throw new MappingException(
+                    "Custom converter failed for type: "
+                            + (value == null ? "null" : value.getClass().getName()),
+                    e);
+        }
+    }
+
 
 }
