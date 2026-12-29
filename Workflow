@@ -1,0 +1,23 @@
+**Overview**
+Mini Object Mapper is a lightweight Java library designed to serialize Java objects into Map<String, Object> structures and deserialize map-based data back into Java objects.
+
+**Mapping Workflow**
+_Serialization_
+1. MiniObjectMapper receives a Java object.
+2. ValueSerializer validates and processes the input.
+3. ObjectInspector discovers the object's properties.
+4. Property values are recursively converted into map-based structures.
+5. SerializationContext tracks the current operation's state.
+6. The resulting structure is returned as a Map<Object, Object>.
+   
+_Deserialization_
+1. MiniObjectMapper receives a map and the target Java class.
+2. ValueDeserializer processes the input data.
+3. ObjectInspector provides the required property and type metadata.
+4. CreationResolver coordinates object instantiation through ObjectCreator.
+5. Values are recursively converted into their target types.
+6. The reconstructed Java object is returned.
+
+**Exception handling**
+- MappingException: Represents errors occurring during mapping operations.
+- CreationException: Represents errors occurring during object instantiation.
